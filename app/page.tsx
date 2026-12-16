@@ -144,7 +144,7 @@ export default function InvestmentPlatform() {
       await fetchAllData();
       setSelectedPlan(null);
       setUtrNumber("");
-      alert("డిపాజిట్ రిక్వెస్ట్ పంపబడింది! అడ్మిన్ అప్రూవ్ చేశాక మీ ప్లాన్ యాక్టివ్ అవుతుంది.");
+      alert("డిపాజిట్ రిక్వెస్ట్ పంపబడింది!");
     }
     setLoading(false);
   };
@@ -253,6 +253,7 @@ export default function InvestmentPlatform() {
           <div className="text-center text-xs text-slate-400">
             {isRegistering ? "ఇప్పటికే ID ఉందా? " : "కొత్త కస్టమరా? "}
             <button
+              type="button"
               onClick={() => {
                 setIsRegistering(!isRegistering);
                 setAuthMessage("");
