@@ -3,13 +3,21 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../lib/supabaseClient";
 
-type Status = "Pending" | "Approved" | "Rejected";
+type Status = "Pending" | "Approved" | "Rejected" | "Blocked";
 
 interface User {
   id: string;
   name: string;
-  password: string;
+  password?: string;
   status: Status;
+}
+
+interface BankInfo {
+  holderName: string;
+  bankName: string;
+  accountNumber: string;
+  ifsc: string;
+  upi: string;
 }
 
 interface Order {
@@ -19,12 +27,17 @@ interface Order {
   plan?: string;
   amount: number;
   details: string;
+  screenshot_url?: string;
+  bank_info?: BankInfo;
   status: Status;
+  created_at: string;
+  approved_at?: string;
 }
 
 export default function InvestmentPlatform() {
   const [view, setView] = useState<"auth" | "customer" | "admin">("auth");
   const [isRegistering, setIsRegistering] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const [userIdInput, setUserIdInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
@@ -43,510 +56,245 @@ export default function InvestmentPlatform() {
   const [users, setUsers] = useState<User[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
 
-  const [selectedPlan, setSelectedPlan] = useState<{ name: string; amount: number } | null>(null);
+  const [calcAmount, setCalcAmount] = useState<string>("10000");
+  const [depositAmount, setDepositAmount] = useState<string>("10000");
   const [utrNumber, setUtrNumber] = useState("");
+  const [screenshotData, setScreenshotData] = useState<string>("");
+
   const [withdrawAmount, setWithdrawAmount] = useState("");
-  const [custBankDetails, setCustBankDetails] = useState("");
+  const [custBank, setCustBank] = useState<BankInfo>({
+    holderName: "",
+    bankName: "",
+    accountNumber: "",
+    ifsc: "",
+    upi: "",
+  });
 
-  const fetchData = async () => {
-    try {
-      const { data: bankData } = await supabase.from("admin_settings").select("*").eq("id", 1).single();
-      if (bankData) setAdminBank(bankData);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
-      const { data: usersData } = await supabase.from("users").select("*").order("created_at", { ascending: false });
-      if (usersData) setUsers(usersData);
+  const fetchAllData = async () => {
+    const { data: bankData } = await supabase.from("admin_settings").select("*").eq("id", 1).single();
+    if (bankData) setAdminBank(bankData);
 
-      const { data: ordersData } = await supabase.from("orders").select("*").order("created_at", { ascending: false });
-      if (ordersData) setOrders(ordersData);
-    } catch (err) {
-      console.error("Database connection pending setup:", err);
-    }
+    const { data: usersData } = await supabase.from("users").select("*").order("created_at", { ascending: false });
+    if (usersData) setUsers(usersData as User[]);
+
+    const { data: ordersData } = await supabase.from("orders").select("*").order("created_at", { ascending: false });
+    if (ordersData) setOrders(ordersData as Order[]);
   };
 
   useEffect(() => {
-    fetchData();
+    fetchAllData();
   }, []);
+
+  const handleScreenshotUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxWidth = 700;
+        const scale = Math.min(1, maxWidth / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setScreenshotData(canvas.toDataURL("image/jpeg", 0.7));
+      };
+      img.src = event.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthMessage("");
+    setLoading(true);
 
-    if (!isRegistering && userIdInput === "admin" && passwordInput === "admin123") {
-      await fetchData();
+    if (!isRegistering && userIdInput.trim() === "20081998" && passwordInput === "Aseervadam123") {
+      await fetchAllData();
       setView("admin");
+      setLoading(false);
       return;
     }
 
     if (isRegistering) {
       if (!userIdInput || !passwordInput || !nameInput) {
         setAuthMessage("దయచేసి అన్ని వివరాలు నింపండి.");
+        setLoading(false);
         return;
       }
+
       const { error } = await supabase.from("users").insert([
-        { id: userIdInput.trim(), name: nameInput, password: passwordInput, status: "Pending" },
+        {
+          id: userIdInput.trim(),
+          name: nameInput.trim(),
+          password: passwordInput,
+          status: "Pending",
+        },
       ]);
+
       if (error) {
-        setAuthMessage("ఈ User ID ఇప్పటికే ఉంది లేదా డేటాబేస్ కనెక్ట్ కాలేదు.");
+        setAuthMessage("ఈ User ID ఇప్పటికే ఉంది. దయచేసి వేరే ID ఎంచుకోండి.");
       } else {
         setAuthMessage("రిజిస్ట్రేషన్ పూర్తయింది! అడ్మిన్ అప్రూవ్ చేసిన తర్వాత లాగిన్ అవ్వగలరు.");
         setIsRegistering(false);
-        fetchData();
+        setUserIdInput("");
+        setPasswordInput("");
+        setNameInput("");
       }
     } else {
-      const { data: foundUser } = await supabase
+      const { data: foundUser, error } = await supabase
         .from("users")
         .select("*")
         .eq("id", userIdInput.trim())
         .eq("password", passwordInput)
         .single();
 
-      if (!foundUser) {
+      if (error || !foundUser) {
         setAuthMessage("తప్పు User ID లేదా Password.");
+      } else if (foundUser.status === "Blocked") {
+        setAuthMessage("మీ అకౌంట్ బ్లాక్ (Blocked) చేయబడింది. అడ్మిన్‌ను సంప్రదించండి.");
       } else if (foundUser.status === "Pending") {
         setAuthMessage("మీ అకౌంట్ ఇంకా Pending లో ఉంది. అడ్మిన్ అప్రూవల్ కోసం వేచి ఉండండి.");
       } else if (foundUser.status === "Rejected") {
         setAuthMessage("మీ అకౌంట్ అభ్యర్థన తిరస్కరించబడింది (Rejected).");
       } else {
-        setCurrentUser(foundUser);
-        await fetchData();
+        setCurrentUser(foundUser as User);
+        await fetchAllData();
         setView("customer");
       }
     }
+    setLoading(false);
   };
 
   const handleDepositSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPlan || !utrNumber || !currentUser) return;
+    const amt = Number(depositAmount);
+    if (!amt || amt <= 0 || !utrNumber || !screenshotData || !currentUser) {
+      alert("దయచేసి అమౌంట్, UTR నంబర్ మరియు పేమెంట్ స్క్రీన్‌షాట్ తప్పనిసరిగా ఇవ్వండి.");
+      return;
+    }
+    setLoading(true);
 
     const newOrder = {
-      id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: `DEP-${Math.floor(1000 + Math.random() * 9000)}`,
       user_id: currentUser.id,
       type: "Deposit",
-      plan: selectedPlan.name,
-      amount: selectedPlan.amount,
+      plan: `5% Monthly (₹${(amt * 0.05).toLocaleString()}/mo)`,
+      amount: amt,
       details: `UTR: ${utrNumber}`,
+      screenshot_url: screenshotData,
       status: "Pending",
     };
 
-    await supabase.from("orders").insert([newOrder]);
-    setSelectedPlan(null);
-    setUtrNumber("");
-    fetchData();
-    alert("డిపాజిట్ రిక్వెస్ట్ పంపబడింది!");
+    const { error } = await supabase.from("orders").insert([newOrder]);
+    if (!error) {
+      await fetchAllData();
+      setDepositAmount("");
+      setUtrNumber("");
+      setScreenshotData("");
+      alert("డిపాజిట్ & స్క్రీన్‌షాట్ పంపబడ్డాయి! అడ్మిన్ అప్రూవ్ చేసిన తర్వాత 30 రోజుల సైకిల్ మొదలవుతుంది.");
+    } else {
+      alert("ఎర్రర్: " + error.message);
+    }
+    setLoading(false);
+  };
+
+  const getCustomerStats = (userId: string) => {
+    const userOrders = orders.filter((o) => o.user_id === userId);
+    const approvedDeposits = userOrders.filter((o) => o.type === "Deposit" && o.status === "Approved");
+    const nonRejectedWithdrawals = userOrders.filter(
+      (o) => o.type === "Withdrawal" && (o.status === "Approved" || o.status === "Pending")
+    );
+
+    const totalDeposited = approvedDeposits.reduce((sum, o) => sum + Number(o.amount), 0);
+    const monthlyInterest = totalDeposited * 0.05;
+
+    let maturedTotal = 0;
+    approvedDeposits.forEach((dep) => {
+      const startDate = new Date(dep.approved_at || dep.created_at).getTime();
+      const daysPassed = (Date.now() - startDate) / (1000 * 60 * 60 * 24);
+      if (daysPassed >= 30) {
+        maturedTotal += Number(dep.amount) * 1.05;
+      }
+    });
+
+    const totalWithdrawnOrPending = nonRejectedWithdrawals.reduce((sum, o) => sum + Number(o.amount), 0);
+    const withdrawableBalance = Math.max(0, maturedTotal - totalWithdrawnOrPending);
+
+    return { totalDeposited, monthlyInterest, withdrawableBalance };
   };
 
   const handleWithdrawSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!withdrawAmount || !custBankDetails || !currentUser) return;
+    if (!currentUser) return;
+    const stats = getCustomerStats(currentUser.id);
+    const reqAmt = Number(withdrawAmount);
+
+    if (stats.withdrawableBalance <= 0) {
+      alert("మీ అకౌంట్‌లో విత్‌డ్రా చేయడానికి ఫండ్స్ లేవు (డిపాజిట్ చేసిన 30 రోజుల తర్వాతే విత్‌డ్రా అవుతుంది).");
+      return;
+    }
+    if (reqAmt <= 0 || reqAmt > stats.withdrawableBalance) {
+      alert(`మీరు గరిష్టంగా ₹${stats.withdrawableBalance.toLocaleString()} మాత్రమే విత్‌డ్రా చేయగలరు.`);
+      return;
+    }
+    if (!custBank.holderName || !custBank.accountNumber || !custBank.ifsc) {
+      alert("దయచేసి మీ పూర్తి బ్యాంక్ వివరాలు (Name, A/C No, IFSC) నింపండి.");
+      return;
+    }
+
+    setLoading(true);
+    const summaryText = `${custBank.holderName} | ${custBank.bankName} | A/C: ${custBank.accountNumber} | IFSC: ${custBank.ifsc} | UPI: ${custBank.upi || "N/A"}`;
 
     const newOrder = {
       id: `WDR-${Math.floor(1000 + Math.random() * 9000)}`,
       user_id: currentUser.id,
       type: "Withdrawal",
-      amount: Number(withdrawAmount),
-      details: custBankDetails,
+      amount: reqAmt,
+      details: summaryText,
+      bank_info: custBank,
       status: "Pending",
     };
 
-    await supabase.from("orders").insert([newOrder]);
-    setWithdrawAmount("");
-    setCustBankDetails("");
-    fetchData();
-    alert("విత్‌డ్రా రిక్వెస్ట్ పంపబడింది!");
+    const { error } = await supabase.from("orders").insert([newOrder]);
+    if (!error) {
+      await fetchAllData();
+      setWithdrawAmount("");
+      alert("విత్‌డ్రా రిక్వెస్ట్ పంపబడింది!");
+    }
+    setLoading(false);
   };
 
-  const handleSaveBankSettings = async () => {
-    await supabase.from("admin_settings").update(adminBank).eq("id", 1);
-    alert("బ్యాంక్ వివరాలు అప్‌డేట్ చేయబడ్డాయి!");
-  };
-
-  const handleUserStatus = async (id: string, status: Status) => {
+  const updateUserStatus = async (id: string, status: Status) => {
     await supabase.from("users").update({ status }).eq("id", id);
-    fetchData();
+    await fetchAllData();
   };
 
-  const handleOrderStatus = async (id: string, status: Status) => {
-    await supabase.from("orders").update({ status }).eq("id", id);
-    fetchData();
+  const updateOrderStatus = async (id: string, status: Status) => {
+    const payload: { status: Status; approved_at?: string } = { status };
+    if (status === "Approved") {
+      payload.approved_at = new Date().toISOString();
+    }
+    await supabase.from("orders").update(payload).eq("id", id);
+    await fetchAllData();
+  };
+
+  const saveBankDetails = async () => {
+    await supabase.from("admin_settings").update(adminBank).eq("id", 1);
+    alert("అడ్మిన్ బ్యాంక్ వివరాలు సేవ్ చేయబడ్డాయి!");
+  };
+
+  const copyJoiningLink = () => {
+    if (typeof window !== "undefined") {
+      navigator.clipboard.writeText(window.location.origin);
+      alert(`Joining Link కాపీ చేయబడింది:\n${window.location.origin}`);
+    }
   };
 
   if (view === "auth") {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-emerald-400">InvestPro Portal</h1>
-            <p className="text-sm text-slate-400 mt-1">
-              {isRegistering ? "కొత్త కస్టమర్ ID క్రియేట్ చేసుకోండి" : "మీ అకౌంట్‌లోకి లాగిన్ అవ్వండి"}
-            </p>
-          </div>
-
-          <form onSubmit={handleAuth} className="space-y-4">
-            {isRegistering && (
-              <div>
-                <label className="text-xs text-slate-400">పూర్తి పేరు (Full Name)</label>
-                <input
-                  type="text"
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  className="w-full mt-1 p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm"
-                  placeholder="మీ పేరు"
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="text-xs text-slate-400">User ID</label>
-              <input
-                type="text"
-                value={userIdInput}
-                onChange={(e) => setUserIdInput(e.target.value)}
-                className="w-full mt-1 p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm"
-                placeholder="ఉదా: cust1 లేదా admin"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-slate-400">Password</label>
-              <input
-                type="password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                className="w-full mt-1 p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm"
-                placeholder="••••••••"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-sm transition"
-            >
-              {isRegistering ? "Create ID" : "Login"}
-            </button>
-          </form>
-
-          {authMessage && (
-            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs text-center">
-              {authMessage}
-            </div>
-          )}
-
-          <div className="text-center text-xs text-slate-400">
-            {isRegistering ? "ఇప్పటికే ID ఉందా? " : "కొత్త కస్టమరా? "}
-            <button
-              onClick={() => {
-                setIsRegistering(!isRegistering);
-                setAuthMessage("");
-              }}
-              className="text-emerald-400 underline"
-            >
-              {isRegistering ? "Login అవ్వండి" : "ID క్రియేట్ చేసుకోండి"}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (view === "customer" && currentUser) {
-    const myOrders = orders.filter((o) => o.user_id === currentUser.id);
-
-    return (
-      <div className="min-h-screen bg-slate-950 text-white">
-        <header className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="font-bold text-lg text-emerald-400">InvestPro</h1>
-            <p className="text-xs text-slate-400">స్వాగతం, {currentUser.name} ({currentUser.id})</p>
-          </div>
-          <button
-            onClick={() => {
-              setCurrentUser(null);
-              setView("auth");
-            }}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs"
-          >
-            Logout
-          </button>
-        </header>
-
-        <main className="max-w-5xl mx-auto p-6 space-y-8">
-          <section>
-            <h2 className="text-xl font-semibold mb-4">Investment Plans (1 Month = 5% Returns)</h2>
-            <div className="grid md:grid-cols-2 gap-4">
-              {[
-                { name: "Starter Plan - ₹10,000", amount: 10000, profit: 500 },
-                { name: "Premium Plan - ₹1,00,000", amount: 100000, profit: 5000 },
-              ].map((plan) => (
-                <div
-                  key={plan.amount}
-                  className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between"
-                >
-                  <div>
-                    <span className="text-xs bg-emerald-500/20 text-emerald-400 px-2.5 py-1 rounded-full">
-                      5% Monthly Return
-                    </span>
-                    <h3 className="text-2xl font-bold mt-3">₹{plan.amount.toLocaleString()}</h3>
-                    <p className="text-sm text-slate-400 mt-1">
-                      1 నెల తర్వాత లాభం: <strong className="text-white">₹{plan.profit.toLocaleString()}</strong> (మొత్తం: ₹{(plan.amount + plan.profit).toLocaleString()})
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setSelectedPlan(plan)}
-                    className="mt-5 w-full py-2 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-sm hover:bg-emerald-400"
-                  >
-                    Invest Now
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {selectedPlan && (
-            <section className="bg-slate-900 border border-emerald-500/50 rounded-xl p-6 space-y-4">
-              <div className="flex justify-between items-center">
-                <h3 className="text-lg font-semibold text-emerald-400">
-                  Deposit for {selectedPlan.name}
-                </h3>
-                <button onClick={() => setSelectedPlan(null)} className="text-xs text-slate-400">
-                  Close ✕
-                </button>
-              </div>
-              <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 text-sm space-y-1">
-                <p className="text-slate-400 mb-2">కింది అడ్మిన్ బ్యాంక్ ఖాతాకు ₹{selectedPlan.amount.toLocaleString()} పంపండి:</p>
-                <p><strong>Bank Name:</strong> {adminBank.bank_name}</p>
-                <p><strong>Account Name:</strong> {adminBank.account_name}</p>
-                <p><strong>Account Number:</strong> {adminBank.account_number}</p>
-                <p><strong>IFSC Code:</strong> {adminBank.ifsc}</p>
-                <p><strong>UPI ID:</strong> {adminBank.upi}</p>
-              </div>
-              <form onSubmit={handleDepositSubmit} className="flex flex-col sm:flex-row gap-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="పేమెంట్ చేశాక UTR / Transaction ID ఎంటర్ చేయండి"
-                  value={utrNumber}
-                  onChange={(e) => setUtrNumber(e.target.value)}
-                  className="flex-1 p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm"
-                />
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-sm hover:bg-emerald-400"
-                >
-                  Submit Deposit
-                </button>
-              </form>
-            </section>
-          )}
-
-          <section className="bg-slate-900 border border-slate-800 rounded-xl p-6">
-            <h2 className="text-lg font-semibold mb-4">Withdraw Funds (బ్యాంక్ వివరాలు ఇచ్చి విత్‌డ్రా చేసుకోండి)</h2>
-            <form onSubmit={handleWithdrawSubmit} className="grid sm:grid-cols-3 gap-3">
-              <input
-                type="number"
-                required
-                placeholder="Amount (₹)"
-                value={withdrawAmount}
-                onChange={(e) => setWithdrawAmount(e.target.value)}
-                className="p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm"
-              />
-              <input
-                type="text"
-                required
-                placeholder="మీ Bank A/C, IFSC లేదా UPI ID"
-                value={custBankDetails}
-                onChange={(e) => setCustBankDetails(e.target.value)}
-                className="p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm"
-              />
-              <button
-                type="submit"
-                className="py-2.5 rounded-lg bg-blue-500 hover:bg-blue-400 text-white font-semibold text-sm"
-              >
-                Request Withdrawal
-              </button>
-            </form>
-          </section>
-
-          <section className="bg-slate-900 border border-slate-800 rounded-xl p-6 overflow-x-auto">
-            <h2 className="text-lg font-semibold mb-4">My Order Status (డిపాజిట్ & విత్‌డ్రా స్టేటస్)</h2>
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800 text-slate-400">
-                <tr>
-                  <th className="py-2">Order ID</th>
-                  <th className="py-2">Type</th>
-                  <th className="py-2">Amount</th>
-                  <th className="py-2">Details</th>
-                  <th className="py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
-                {myOrders.map((order) => (
-                  <tr key={order.id}>
-                    <td className="py-3">{order.id}</td>
-                    <td className="py-3">{order.type}</td>
-                    <td className="py-3">₹{order.amount.toLocaleString()}</td>
-                    <td className="py-3 text-slate-400">{order.details}</td>
-                    <td className="py-3">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs ${
-                          order.status === "Approved"
-                            ? "bg-emerald-500/20 text-emerald-400"
-                            : order.status === "Rejected"
-                            ? "bg-red-500/20 text-red-400"
-                            : "bg-amber-500/20 text-amber-400"
-                        }`}
-                      >
-                        {order.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <header className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex justify-between items-center">
-        <h1 className="font-bold text-lg text-amber-400">Admin Control Panel</h1>
-        <button
-          onClick={() => setView("auth")}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs"
-        >
-          Logout
-        </button>
-      </header>
-
-      <main className="max-w-6xl mx-auto p-6 space-y-8">
-        <section className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
-          <div className="flex justify-between items-center">
-            <h2 className="text-lg font-semibold text-emerald-400">
-              Admin Bank Account Settings
-            </h2>
-            <button
-              onClick={handleSaveBankSettings}
-              className="px-4 py-1.5 rounded bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
-            >
-              Save Bank Details
-            </button>
-          </div>
-          <div className="grid sm:grid-cols-3 gap-4 text-sm">
-            <input
-              value={adminBank.bank_name}
-              onChange={(e) => setAdminBank({ ...adminBank, bank_name: e.target.value })}
-              placeholder="Bank Name"
-              className="p-2.5 rounded bg-slate-800 border border-slate-700"
-            />
-            <input
-              value={adminBank.account_name}
-              onChange={(e) => setAdminBank({ ...adminBank, account_name: e.target.value })}
-              placeholder="Account Holder Name"
-              className="p-2.5 rounded bg-slate-800 border border-slate-700"
-            />
-            <input
-              value={adminBank.account_number}
-              onChange={(e) => setAdminBank({ ...adminBank, account_number: e.target.value })}
-              placeholder="Account Number"
-              className="p-2.5 rounded bg-slate-800 border border-slate-700"
-            />
-            <input
-              value={adminBank.ifsc}
-              onChange={(e) => setAdminBank({ ...adminBank, ifsc: e.target.value })}
-              placeholder="IFSC Code"
-              className="p-2.5 rounded bg-slate-800 border border-slate-700"
-            />
-            <input
-              value={adminBank.upi}
-              onChange={(e) => setAdminBank({ ...adminBank, upi: e.target.value })}
-              placeholder="UPI ID"
-              className="p-2.5 rounded bg-slate-800 border border-slate-700"
-            />
-          </div>
-        </section>
-
-        <section className="bg-slate-900 border border-slate-800 rounded-xl p-6 overflow-x-auto">
-          <h2 className="text-lg font-semibold mb-4">Customer ID Approvals</h2>
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-800 text-slate-400">
-              <tr>
-                <th className="py-2">User ID</th>
-                <th className="py-2">Name</th>
-                <th className="py-2">Status</th>
-                <th className="py-2">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800">
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td className="py-3">{u.id}</td>
-                  <td className="py-3">{u.name}</td>
-                  <td className="py-3">{u.status}</td>
-                  <td className="py-3 space-x-2">
-                    <button
-                      onClick={() => handleUserStatus(u.id, "Approved")}
-                      className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      onClick={() => handleUserStatus(u.id, "Rejected")}
-                      className="px-3 py-1 rounded bg-red-600 hover:bg-red-500 text-xs"
-                    >
-                      Reject
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <section className="bg-slate-900 border border-slate-800 rounded-xl p-6 overflow-x-auto">
-          <h2 className="text-lg font-semibold mb-4">Deposits & Withdrawals Management</h2>
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-800 text-slate-400">
-              <tr>
-                <th className="py-2">Order ID</th>
-                <th className="py-2">Customer</th>
-                <th className="py-2">Type</th>
-                <th className="py-2">Amount</th>
-                <th className="py-2">UTR / Bank Details</th>
-                <th className="py-2">Status</th>
-                <th className="py-2">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800">
-              {orders.map((ord) => (
-                <tr key={ord.id}>
-                  <td className="py-3">{ord.id}</td>
-                  <td className="py-3">{ord.user_id}</td>
-                  <td className="py-3">{ord.type}</td>
-                  <td className="py-3">₹{ord.amount.toLocaleString()}</td>
-                  <td className="py-3 text-slate-400">{ord.details}</td>
-                  <td className="py-3">{ord.status}</td>
-                  <td className="py-3 space-x-2">
-                    <button
-                      onClick={() => handleOrderStatus(ord.id, "Approved")}
-                      className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      onClick={() => handleOrderStatus(ord.id, "Rejected")}
-                      className="px-3 py-1 rounded bg-red-600 hover:bg-red-500 text-xs"
-                    >
-                      Reject
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </main>
-    </div>
-  );
-}
