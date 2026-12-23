@@ -207,8 +207,7 @@ export default function InvestProApp() {
       </div>
     );
   }
-
-  if (view === "customer" && user) {
+if (view === "customer" && user) {
     const activeDeps = (orders || []).filter((o) => o.type === "Deposit" && o.status === "Approved" && !o.is_closed);
     const totalPrincipal = activeDeps.reduce((s, o) => s + Number(o.amount), 0);
     const maturedDeps = activeDeps.filter((d) => (Date.now() - new Date(d.cycle_start_at || d.approved_at || d.created_at).getTime()) / 86400000 >= 30);
@@ -219,7 +218,10 @@ export default function InvestProApp() {
       <div className="min-h-screen bg-slate-950 text-white p-4 pb-20">
         <div className="max-w-4xl mx-auto space-y-5">
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-center">
-            <div><h1 className="text-lg font-bold text-emerald-400">InvestPro Customer Panel</h1><p className="text-xs text-slate-400">స్వాగతం, {user.name} (ID: {user.id})</p></div>
+            <div>
+              <h1 className="text-lg font-bold text-emerald-400">InvestPro Customer Panel</h1>
+              <p className="text-xs text-slate-400">స్వాగతం, {user.name} (ID: {user.id})</p>
+            </div>
             <div className="flex gap-2">
               <a href={waUrl} target="_blank" rel="noreferrer" className="bg-green-600 text-white text-xs font-bold px-3 py-2 rounded-lg">WhatsApp Support</a>
               <button onClick={() => { setUser(null); setView("auth"); }} className="bg-slate-800 text-xs px-3 py-2 rounded-lg">Logout</button>
@@ -227,22 +229,35 @@ export default function InvestProApp() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4"><p className="text-xs text-slate-400">Active Principal</p><p className="text-2xl font-bold mt-1">₹{totalPrincipal.toLocaleString("en-IN")}</p></div>
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4"><p className="text-xs text-slate-400">5% Monthly Interest</p><p className="text-2xl font-bold text-emerald-400 mt-1">+₹{(totalPrincipal * 0.05).toLocaleString("en-IN")}</p></div>
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4"><p className="text-xs text-slate-400">Ready Interest (30 Days)</p><p className="text-2xl font-bold text-amber-400 mt-1">₹{readyInterest.toLocaleString("en-IN")}</p></div>
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+              <p className="text-xs text-slate-400">Active Principal</p>
+              <p className="text-2xl font-bold mt-1">₹{totalPrincipal.toLocaleString("en-IN")}</p>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+              <p className="text-xs text-slate-400">5% Monthly Interest</p>
+              <p className="text-2xl font-bold text-emerald-400 mt-1">+₹{(totalPrincipal * 0.05).toLocaleString("en-IN")}</p>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+              <p className="text-xs text-slate-400">Ready Interest (30 Days)</p>
+              <p className="text-2xl font-bold text-amber-400 mt-1">₹{readyInterest.toLocaleString("en-IN")}</p>
+            </div>
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
             <h2 className="text-sm font-bold">5% Monthly Returns Calculator</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input type="number" value={calcAmt} onChange={(e) => setCalcAmt(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" />
-              <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs">30 రోజులకు వడ్డీ: <strong className="text-emerald-400 text-base">+₹{((Number(calcAmt) || 0) * 0.05).toLocaleString("en-IN")}</strong></div>
-              <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs">మొత్తం: <strong className="text-white text-base">₹{((Number(calcAmt) || 0) * 1.05).toLocaleString("en-IN")}</strong></div>
+              <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs">
+                30 రోజులకు వడ్డీ: <strong className="text-emerald-400 text-base">+₹{((Number(calcAmt) || 0) * 0.05).toLocaleString("en-IN")}</strong>
+              </div>
+              <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs">
+                మొత్తం: <strong className="text-white text-base">₹{((Number(calcAmt) || 0) * 1.05).toLocaleString("en-IN")}</strong>
+              </div>
             </div>
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-            <h2 className="text-sm font-bold">Deposit Funds & Upload Screenshot</h2>
+            <h2 className="text-sm font-bold">Deposit Funds &amp; Upload Screenshot</h2>
             <div className="bg-slate-950 border border-slate-800 p-3.5 rounded-lg text-xs space-y-1">
               <p className="text-amber-400 font-bold mb-1">కింది అడ్మిన్ బ్యాంక్ ఖాతాకు డబ్బు పంపండి:</p>
               <p>Bank: <strong>{adminBank.bank_name}</strong> | Name: <strong>{adminBank.account_name}</strong></p>
@@ -255,12 +270,12 @@ export default function InvestProApp() {
                 <input type="text" placeholder="12-digit UTR Number" value={utr} onChange={(e) => setUtr(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
               </div>
               <input type="file" accept="image/*" onChange={handleImage} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs" required />
-              <button type="submit" disabled={loading} className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-lg text-sm">Submit Deposit & Screenshot</button>
+              <button type="submit" disabled={loading} className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-lg text-sm">Submit Deposit &amp; Screenshot</button>
             </form>
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-            <h2 className="text-sm font-bold text-emerald-400">My Bank & Phone Details (విత్‌డ్రా కోసం)</h2>
+            <h2 className="text-sm font-bold text-emerald-400">My Bank &amp; Phone Details (విత్‌డ్రా కోసం)</h2>
             <form onSubmit={saveProfile} className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input type="tel" placeholder="Phone Number" value={custPhone} onChange={(e) => setCustPhone(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
               <input type="text" placeholder="Account Holder Name" value={custBank.holderName} onChange={(e) => setCustBank({ ...custBank, holderName: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
@@ -268,3 +283,53 @@ export default function InvestProApp() {
               <input type="text" placeholder="Account Number" value={custBank.accountNumber} onChange={(e) => setCustBank({ ...custBank, accountNumber: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
               <input type="text" placeholder="IFSC Code" value={custBank.ifsc} onChange={(e) => setCustBank({ ...custBank, ifsc: e.target.value.toUpperCase() })} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
               <input type="text" placeholder="UPI ID" value={custBank.upi} onChange={(e) => setCustBank({ ...custBank, upi: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" />
+              <button type="submit" className="md:col-span-3 bg-blue-600 text-white font-bold py-2 rounded-lg text-xs">Save My Bank &amp; Phone Details</button>
+            </form>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h2 className="text-sm font-bold">Withdraw Funds (30 రోజుల తర్వాత విత్‌డ్రా)</h2>
+            <p className="text-xs text-slate-400">కేవలం 5% వడ్డీ మాత్రమే తీసుకుంటే అసలు అలాగే ఉండి మళ్ళీ వడ్డీ వస్తుంది. లేదా మొత్తం (అసలు + వడ్డీ) తీసుకోవచ్చు.</p>
+            {activeDeps.map((dep) => {
+              const startMs = new Date(dep.cycle_start_at || dep.approved_at || dep.created_at).getTime();
+              const daysPassed = (Date.now() - startMs) / 86400000;
+              const interest = Math.round(Number(dep.amount) * 0.05);
+              return (
+                <div key={dep.id} className="bg-slate-950 border border-slate-800 p-3.5 rounded-lg flex flex-wrap justify-between items-center gap-2">
+                  <div>
+                    <p className="font-bold text-sm">Principal: ₹{Number(dep.amount).toLocaleString("en-IN")} (+₹{interest} Interest)</p>
+                    <p className="text-xs text-slate-400">Cycle Start: {new Date(startMs).toLocaleDateString("en-GB")}</p>
+                  </div>
+                  {daysPassed >= 30 ? (
+                    <div className="flex gap-2">
+                      <button onClick={() => handleWithdraw(dep, "Interest Only")} className="bg-emerald-500 text-slate-950 font-bold text-xs px-3 py-2 rounded-lg">Withdraw Interest (₹{interest})</button>
+                      <button onClick={() => handleWithdraw(dep, "Full Amount")} className="bg-amber-500 text-slate-950 font-bold text-xs px-3 py-2 rounded-lg">Withdraw Full (₹{Number(dep.amount) + interest})</button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-amber-400 bg-amber-500/10 px-3 py-1 rounded">Locked: ఇంకా {Math.ceil(30 - daysPassed)} రోజులు వేచి ఉండాలి</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+            <h2 className="text-sm font-bold">My Deposits &amp; Withdrawals Status</h2>
+            {(orders || []).map((o) => (
+              <div key={o.id} className="bg-slate-950 border border-slate-800 p-3 rounded-lg flex justify-between items-center text-xs">
+                <div>
+                  <p className="font-bold text-sm">{o.type} - ₹{Number(o.amount).toLocaleString("en-IN")}</p>
+                  <p className="text-slate-400">{o.details}</p>
+                </div>
+                <span className={`px-2 py-1 rounded font-bold ${o.status === "Approved" ? "bg-emerald-500/20 text-emerald-400" : "bg-amber-500/20 text-amber-400"}`}>{o.status}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-white p-4 pb-20">
+      <div className="max-w-5xl mx-auto space-y-5">
