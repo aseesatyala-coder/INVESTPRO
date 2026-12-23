@@ -6,7 +6,6 @@ export default function InvestProApp() {
   const [view, setView] = useState<"auth" | "customer" | "admin">("auth");
   const [isReg, setIsReg] = useState(false);
   const [loading, setLoading] = useState(false);
-
   const [uid, setUid] = useState("");
   const [pwd, setPwd] = useState("");
   const [name, setName] = useState("");
@@ -29,7 +28,6 @@ export default function InvestProApp() {
   const [depAmt, setDepAmt] = useState("10000");
   const [utr, setUtr] = useState("");
   const [imgData, setImgData] = useState("");
-
   const [custPhone, setCustPhone] = useState("");
   const [custBank, setCustBank] = useState({ holderName: "", bankName: "", accountNumber: "", ifsc: "", upi: "" });
   const [previewImg, setPreviewImg] = useState<string | null>(null);
@@ -175,7 +173,6 @@ export default function InvestProApp() {
     setLoading(false);
     alert("విత్‌డ్రా రిక్వెస్ట్ పంపబడింది!");
   };
-
   if (view === "auth") {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
@@ -204,3 +201,70 @@ export default function InvestProApp() {
               <input type="password" placeholder="Password" value={pwd} onChange={(e) => setPwd(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
               <button type="submit" disabled={loading} className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-lg text-sm">{loading ? "Please wait..." : isReg ? "Register Now" : "Login"}</button>
             </form>
+            <button type="button" onClick={() => setIsReg(!isReg)} className="w-full text-center text-xs text-emerald-400 underline">{isReg ? "ఇప్పటికే అకౌంట్ ఉందా? Login అవ్వండి" : "కొత్త కస్టమరా? Register చేసుకోండి"}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (view === "customer" && user) {
+    const activeDeps = (orders || []).filter((o) => o.type === "Deposit" && o.status === "Approved" && !o.is_closed);
+    const totalPrincipal = activeDeps.reduce((s, o) => s + Number(o.amount), 0);
+    const maturedDeps = activeDeps.filter((d) => (Date.now() - new Date(d.cycle_start_at || d.approved_at || d.created_at).getTime()) / 86400000 >= 30);
+    const readyInterest = maturedDeps.reduce((s, d) => s + Math.round(Number(d.amount) * 0.05), 0);
+    const waUrl = `https://wa.me{(adminBank.whatsapp_number || "").replace(/\D/g, "")}?text=${encodeURIComponent(`Hello InvestPro, User ID: ${user.id}`)}`;
+
+    return (
+      <div className="min-h-screen bg-slate-950 text-white p-4 pb-20">
+        <div className="max-w-4xl mx-auto space-y-5">
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-center">
+            <div><h1 className="text-lg font-bold text-emerald-400">InvestPro Customer Panel</h1><p className="text-xs text-slate-400">స్వాగతం, {user.name} (ID: {user.id})</p></div>
+            <div className="flex gap-2">
+              <a href={waUrl} target="_blank" rel="noreferrer" className="bg-green-600 text-white text-xs font-bold px-3 py-2 rounded-lg">WhatsApp Support</a>
+              <button onClick={() => { setUser(null); setView("auth"); }} className="bg-slate-800 text-xs px-3 py-2 rounded-lg">Logout</button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4"><p className="text-xs text-slate-400">Active Principal</p><p className="text-2xl font-bold mt-1">₹{totalPrincipal.toLocaleString("en-IN")}</p></div>
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4"><p className="text-xs text-slate-400">5% Monthly Interest</p><p className="text-2xl font-bold text-emerald-400 mt-1">+₹{(totalPrincipal * 0.05).toLocaleString("en-IN")}</p></div>
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4"><p className="text-xs text-slate-400">Ready Interest (30 Days)</p><p className="text-2xl font-bold text-amber-400 mt-1">₹{readyInterest.toLocaleString("en-IN")}</p></div>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h2 className="text-sm font-bold">5% Monthly Returns Calculator</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input type="number" value={calcAmt} onChange={(e) => setCalcAmt(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" />
+              <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs">30 రోజులకు వడ్డీ: <strong className="text-emerald-400 text-base">+₹{((Number(calcAmt) || 0) * 0.05).toLocaleString("en-IN")}</strong></div>
+              <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs">మొత్తం: <strong className="text-white text-base">₹{((Number(calcAmt) || 0) * 1.05).toLocaleString("en-IN")}</strong></div>
+            </div>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h2 className="text-sm font-bold">Deposit Funds & Upload Screenshot</h2>
+            <div className="bg-slate-950 border border-slate-800 p-3.5 rounded-lg text-xs space-y-1">
+              <p className="text-amber-400 font-bold mb-1">కింది అడ్మిన్ బ్యాంక్ ఖాతాకు డబ్బు పంపండి:</p>
+              <p>Bank: <strong>{adminBank.bank_name}</strong> | Name: <strong>{adminBank.account_name}</strong></p>
+              <p>A/C No: <strong>{adminBank.account_number}</strong> | IFSC: <strong>{adminBank.ifsc}</strong></p>
+              <p className="text-emerald-400 font-bold">UPI ID: {adminBank.upi}</p>
+            </div>
+            <form onSubmit={submitDeposit} className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input type="number" placeholder="Deposit Amount" value={depAmt} onChange={(e) => setDepAmt(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+                <input type="text" placeholder="12-digit UTR Number" value={utr} onChange={(e) => setUtr(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+              </div>
+              <input type="file" accept="image/*" onChange={handleImage} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs" required />
+              <button type="submit" disabled={loading} className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-lg text-sm">Submit Deposit & Screenshot</button>
+            </form>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h2 className="text-sm font-bold text-emerald-400">My Bank & Phone Details (విత్‌డ్రా కోసం)</h2>
+            <form onSubmit={saveProfile} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input type="tel" placeholder="Phone Number" value={custPhone} onChange={(e) => setCustPhone(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+              <input type="text" placeholder="Account Holder Name" value={custBank.holderName} onChange={(e) => setCustBank({ ...custBank, holderName: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+              <input type="text" placeholder="Bank Name" value={custBank.bankName} onChange={(e) => setCustBank({ ...custBank, bankName: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+              <input type="text" placeholder="Account Number" value={custBank.accountNumber} onChange={(e) => setCustBank({ ...custBank, accountNumber: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+              <input type="text" placeholder="IFSC Code" value={custBank.ifsc} onChange={(e) => setCustBank({ ...custBank, ifsc: e.target.value.toUpperCase() })} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+              <input type="text" placeholder="UPI ID" value={custBank.upi} onChange={(e) => setCustBank({ ...custBank, upi: e.target.value })} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" />
