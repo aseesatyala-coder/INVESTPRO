@@ -213,7 +213,7 @@ export default function InvestProApp() {
     const totalPrincipal = activeDeps.reduce((s, o) => s + Number(o.amount), 0);
     const maturedDeps = activeDeps.filter((d) => (Date.now() - new Date(d.cycle_start_at || d.approved_at || d.created_at).getTime()) / 86400000 >= 30);
     const readyInterest = maturedDeps.reduce((s, d) => s + Math.round(Number(d.amount) * 0.05), 0);
-    const waUrl = `https://wa.me{(adminBank.whatsapp_number || "").replace(/\D/g, "")}?text=${encodeURIComponent(`Hello InvestPro, User ID: ${user.id}`)}`;
+    const waUrl = "https://wa.me" + (adminBank.whatsapp_number || "").replace(/\D/g, "") + "?text=" + encodeURIComponent("Hello InvestPro, User ID: " + user.id);
 
     return (
       <div className="min-h-screen bg-slate-950 text-white p-4 pb-20">
