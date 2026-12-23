@@ -44,7 +44,6 @@ export default function InvestmentPlatform() {
   const [isRegistering, setIsRegistering] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Auth Inputs
   const [userIdInput, setUserIdInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [nameInput, setNameInput] = useState("");
@@ -52,7 +51,6 @@ export default function InvestmentPlatform() {
   const [authMessage, setAuthMessage] = useState("");
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
-  // Admin Settings & WhatsApp
   const [adminBank, setAdminBank] = useState({
     bank_name: "INDUSLND BANK",
     account_name: "InvestPro Solutions",
@@ -62,17 +60,14 @@ export default function InvestmentPlatform() {
     whatsapp_number: "919876543210",
   });
 
-  // Data States
   const [users, setUsers] = useState<User[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
 
-  // Customer States
   const [calcAmount, setCalcAmount] = useState<string>("10000");
   const [depositAmount, setDepositAmount] = useState<string>("10000");
   const [utrNumber, setUtrNumber] = useState("");
   const [screenshotData, setScreenshotData] = useState<string>("");
 
-  // Customer Saved Profile & Bank
   const [custPhone, setCustPhone] = useState("");
   const [custBank, setCustBank] = useState<BankInfo>({
     holderName: "",
@@ -82,11 +77,9 @@ export default function InvestmentPlatform() {
     upi: "",
   });
 
-  // Screenshot Modal
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [loadingImage, setLoadingImage] = useState(false);
 
-  // Load Admin Bank & WhatsApp initially (Super Fast)
   useEffect(() => {
     const loadSettings = async () => {
       const { data } = await supabase.from("admin_settings").select("*").eq("id", 1).single();
@@ -95,7 +88,6 @@ export default function InvestmentPlatform() {
     loadSettings();
   }, []);
 
-  // Fast Fetch for Customer
   const fetchCustomerOrders = async (uid: string) => {
     const { data } = await supabase
       .from("orders")
@@ -105,7 +97,6 @@ export default function InvestmentPlatform() {
     if (data) setOrders(data as Order[]);
   };
 
-  // Fast Fetch for Admin
   const fetchAdminData = async () => {
     const { data: usersData } = await supabase.from("users").select("*").order("created_at", { ascending: false });
     if (usersData) setUsers(usersData as User[]);
@@ -118,7 +109,6 @@ export default function InvestmentPlatform() {
     if (ordersData) setOrders(ordersData as Order[]);
   };
 
-  // Load Single Screenshot on Demand
   const handleViewScreenshot = async (orderId: string) => {
     setLoadingImage(true);
     const { data } = await supabase.from("orders").select("screenshot_url").eq("id", orderId).single();
@@ -130,7 +120,6 @@ export default function InvestmentPlatform() {
     }
   };
 
-  // Compress Image before upload
   const handleScreenshotUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -152,7 +141,6 @@ export default function InvestmentPlatform() {
     reader.readAsDataURL(file);
   };
 
-  // Auth Handler
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthMessage("");
@@ -220,7 +208,6 @@ export default function InvestmentPlatform() {
     setLoading(false);
   };
 
-  // Save Customer Phone & Bank Details
   const handleSaveCustomerProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) return;
@@ -243,7 +230,6 @@ export default function InvestmentPlatform() {
     setLoading(false);
   };
 
-  // Deposit Submit
   const handleDepositSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(depositAmount);
@@ -278,7 +264,6 @@ export default function InvestmentPlatform() {
     setLoading(false);
   };
 
-  // STRICT 30-DAY WITHDRAWAL HANDLER
   const handlePlanWithdraw = async (deposit: Order, mode: "Interest Only" | "Full Amount") => {
     if (!currentUser) return;
 
@@ -296,3 +281,8 @@ export default function InvestmentPlatform() {
     }
 
     const interestAmt = Math.round(Number(deposit.amount) * 0.05);
+    const withdrawAmt = mode === "Interest Only" ? interestAmt : Number(deposit.amount) + interestAmt;
+
+    const confirmMsg =
+      mode === "Interest Only"
+        ? `మీరు కేవలం వడ్డీ ₹${withdrawAmt.toLocaleString("en-IN")} మాత్రమే విత్‌డ్రా చేస్తున్నారు.\nమీ అసలు ₹${Number(deposit.amount).toLocaleString("en-IN")} అలాగే ఉండి, మళ్ళీ కొత్తగా 30 రోజుల వడ్డీ సైకిల్ మొదలవుతుంది.\nకొనసాగించాలా?`
