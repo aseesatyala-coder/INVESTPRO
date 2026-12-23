@@ -1,55 +1,18 @@
 "use client";
-
 import React, { useState, useEffect } from "react";
 import { supabase } from "../lib/supabaseClient";
 
-type Status = "Pending" | "Approved" | "Rejected" | "Blocked";
-
-interface BankInfo {
-  holderName: string;
-  bankName: string;
-  accountNumber: string;
-  ifsc: string;
-  upi: string;
-}
-
-interface User {
-  id: string;
-  name: string;
-  phone?: string;
-  password?: string;
-  status: Status;
-  saved_bank?: BankInfo;
-}
-
-interface Order {
-  id: string;
-  user_id: string;
-  type: "Deposit" | "Withdrawal";
-  plan?: string;
-  amount: number;
-  details: string;
-  screenshot_url?: string;
-  bank_info?: BankInfo;
-  status: Status;
-  created_at: string;
-  approved_at?: string;
-  cycle_start_at?: string;
-  is_closed?: boolean;
-  withdraw_mode?: string;
-}
-
-export default function InvestmentPlatform() {
+export default function InvestProApp() {
   const [view, setView] = useState<"auth" | "customer" | "admin">("auth");
-  const [isRegistering, setIsRegistering] = useState(false);
+  const [isReg, setIsReg] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const [userIdInput, setUserIdInput] = useState("");
-  const [passwordInput, setPasswordInput] = useState("");
-  const [nameInput, setNameInput] = useState("");
-  const [phoneInput, setPhoneInput] = useState("");
-  const [authMessage, setAuthMessage] = useState("");
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [uid, setUid] = useState("");
+  const [pwd, setPwd] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [msg, setMsg] = useState("");
+  const [user, setUser] = useState<any>(null);
 
   const [adminBank, setAdminBank] = useState({
     bank_name: "INDUSLND BANK",
@@ -60,60 +23,44 @@ export default function InvestmentPlatform() {
     whatsapp_number: "919876543210",
   });
 
-  const [users, setUsers] = useState<User[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [calcAmount, setCalcAmount] = useState("10000");
-  const [depositAmount, setDepositAmount] = useState("10000");
-  const [utrNumber, setUtrNumber] = useState("");
-  const [screenshotData, setScreenshotData] = useState("");
-  const [custPhone, setCustPhone] = useState("");
-  const [custBank, setCustBank] = useState<BankInfo>({
-    holderName: "",
-    bankName: "",
-    accountNumber: "",
-    ifsc: "",
-    upi: "",
-  });
+  const [users, setUsers] = useState<any[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [calcAmt, setCalcAmt] = useState("10000");
+  const [depAmt, setDepAmt] = useState("10000");
+  const [utr, setUtr] = useState("");
+  const [imgData, setImgData] = useState("");
 
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
-  const [loadingImage, setLoadingImage] = useState(false);
+  const [custPhone, setCustPhone] = useState("");
+  const [custBank, setCustBank] = useState({ holderName: "", bankName: "", accountNumber: "", ifsc: "", upi: "" });
+  const [previewImg, setPreviewImg] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.from("admin_settings").select("*").eq("id", 1).single().then(({ data }) => {
-      if (data) setAdminBank((prev) => ({ ...prev, ...data }));
+      if (data) setAdminBank((p) => ({ ...p, ...data }));
     });
   }, []);
 
-  const fetchCustomerOrders = async (uid: string) => {
+  const loadCustomerOrders = async (id: string) => {
     const { data } = await supabase
       .from("orders")
       .select("id, user_id, type, plan, amount, details, bank_info, status, created_at, approved_at, cycle_start_at, is_closed, withdraw_mode")
-      .eq("user_id", uid)
+      .eq("user_id", id)
       .order("created_at", { ascending: false });
-    if (data) setOrders(data as Order[]);
+    if (data) setOrders(data);
   };
 
-  const fetchAdminData = async () => {
-    const { data: uData } = await supabase.from("users").select("*").order("created_at", { ascending: false });
-    if (uData) setUsers(uData as User[]);
-
-    const { data: oData } = await supabase
+  const loadAdminData = async () => {
+    const { data: u } = await supabase.from("users").select("*").order("created_at", { ascending: false });
+    if (u) setUsers(u);
+    const { data: o } = await supabase
       .from("orders")
       .select("id, user_id, type, plan, amount, details, bank_info, status, created_at, approved_at, cycle_start_at, is_closed, withdraw_mode")
       .order("created_at", { ascending: false })
       .limit(100);
-    if (oData) setOrders(oData as Order[]);
+    if (o) setOrders(o);
   };
 
-  const handleViewScreenshot = async (orderId: string) => {
-    setLoadingImage(true);
-    const { data } = await supabase.from("orders").select("screenshot_url").eq("id", orderId).single();
-    setLoadingImage(false);
-    if (data?.screenshot_url) setPreviewImage(data.screenshot_url);
-    else alert("స్క్రీన్‌షాట్ అందుబాటులో లేదు.");
-  };
-
-  const handleScreenshotUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -125,7 +72,7 @@ export default function InvestmentPlatform() {
         canvas.width = img.width * scale;
         canvas.height = img.height * scale;
         canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        setScreenshotData(canvas.toDataURL("image/jpeg", 0.65));
+        setImgData(canvas.toDataURL("image/jpeg", 0.65));
       };
       img.src = ev.target?.result as string;
     };
@@ -134,102 +81,88 @@ export default function InvestmentPlatform() {
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    setAuthMessage("");
+    setMsg("");
     setLoading(true);
-
-    if (!isRegistering && userIdInput.trim() === "20081998" && passwordInput === "Aseervadam123") {
-      await fetchAdminData();
+    if (!isReg && uid.trim() === "20081998" && pwd === "Aseervadam123") {
+      await loadAdminData();
       setView("admin");
       setLoading(false);
       return;
     }
-
-    if (isRegistering) {
+    if (isReg) {
       const { error } = await supabase.from("users").insert([
-        { id: userIdInput.trim(), name: nameInput.trim(), phone: phoneInput.trim(), password: passwordInput, status: "Pending" },
+        { id: uid.trim(), name: name.trim(), phone: phone.trim(), password: pwd, status: "Pending" },
       ]);
-      if (error) setAuthMessage("ఈ User ID ఇప్పటికే ఉంది.");
+      if (error) setMsg("ఈ User ID ఇప్పటికే ఉంది.");
       else {
-        setAuthMessage("రిజిస్ట్రేషన్ పూర్తయింది! అడ్మిన్ అప్రూవ్ చేసిన తర్వాత లాగిన్ అవ్వగలరు.");
-        setIsRegistering(false);
+        setMsg("రిజిస్ట్రేషన్ పూర్తయింది! అడ్మిన్ అప్రూవ్ చేసిన తర్వాత లాగిన్ అవ్వండి.");
+        setIsReg(false);
       }
     } else {
-      const { data: u, error } = await supabase
-        .from("users")
-        .select("*")
-        .eq("id", userIdInput.trim())
-        .eq("password", passwordInput)
-        .single();
-
-      if (error || !u) setAuthMessage("తప్పు User ID లేదా Password.");
-      else if (u.status !== "Approved") setAuthMessage(`మీ అకౌంట్ ${u.status} లో ఉంది.`);
+      const { data: u, error } = await supabase.from("users").select("*").eq("id", uid.trim()).eq("password", pwd).single();
+      if (error || !u) setMsg("తప్పు User ID లేదా Password.");
+      else if (u.status !== "Approved") setMsg(`మీ అకౌంట్ ${u.status} లో ఉంది.`);
       else {
-        setCurrentUser(u as User);
+        setUser(u);
         setCustPhone(u.phone || "");
         if (u.saved_bank) setCustBank(u.saved_bank);
-        await fetchCustomerOrders(u.id);
+        await loadCustomerOrders(u.id);
         setView("customer");
       }
     }
     setLoading(false);
   };
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
+  const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser) return;
     setLoading(true);
-    const { error } = await supabase.from("users").update({ phone: custPhone, saved_bank: custBank }).eq("id", currentUser.id);
-    if (!error) alert("మీ ఫోన్ & బ్యాంక్ వివరాలు సేవ్ చేయబడ్డాయి!");
+    const { error } = await supabase.from("users").update({ phone: custPhone, saved_bank: custBank }).eq("id", user.id);
     setLoading(false);
+    if (!error) alert("మీ ఫోన్ & బ్యాంక్ వివరాలు సేవ్ చేయబడ్డాయి!");
   };
 
-  const handleDepositSubmit = async (e: React.FormEvent) => {
+  const submitDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amt = Number(depositAmount);
-    if (!amt || !utrNumber || !screenshotData || !currentUser) return alert("అన్ని వివరాలు నింపండి.");
+    const amt = Number(depAmt);
+    if (!amt || !utr || !imgData) return alert("అమౌంట్, UTR మరియు స్క్రీన్‌షాట్ తప్పనిసరి.");
     setLoading(true);
     const { error } = await supabase.from("orders").insert([{
       id: `DEP-${Math.floor(1000 + Math.random() * 9000)}`,
-      user_id: currentUser.id,
+      user_id: user.id,
       type: "Deposit",
       plan: `5% Monthly (₹${(amt * 0.05).toLocaleString("en-IN")}/mo)`,
       amount: amt,
-      details: `UTR: ${utrNumber}`,
-      screenshot_url: screenshotData,
+      details: `UTR: ${utr}`,
+      screenshot_url: imgData,
       status: "Pending",
       is_closed: false,
     }]);
+    setLoading(false);
     if (!error) {
-      await fetchCustomerOrders(currentUser.id);
-      setDepositAmount("");
-      setUtrNumber("");
-      setScreenshotData("");
+      setUtr("");
+      setImgData("");
+      await loadCustomerOrders(user.id);
       alert("డిపాజిట్ పంపబడింది!");
     }
-    setLoading(false);
   };
 
-  const handlePlanWithdraw = async (dep: Order, mode: "Interest Only" | "Full Amount") => {
-    if (!currentUser) return;
+  const handleWithdraw = async (dep: any, mode: "Interest Only" | "Full Amount") => {
     if (!custBank.holderName || !custBank.accountNumber || !custBank.ifsc || !custPhone) {
-      return alert("ముందుగా మీ Bank & Phone వివరాలు సేవ్ చేయండి.");
+      return alert("ముందుగా 'My Bank & Phone Details' లో మీ వివరాలు సేవ్ చేయండి.");
     }
     const startMs = new Date(dep.cycle_start_at || dep.approved_at || dep.created_at).getTime();
-    if ((Date.now() - startMs) / 86400000 < 30 || dep.is_closed) {
-      return alert("ఇంకా 30 రోజులు పూర్తి కాలేదు.");
-    }
+    if ((Date.now() - startMs) / 86400000 < 30 || dep.is_closed) return alert("ఇంకా 30 రోజులు పూర్తి కాలేదు.");
+
     const interest = Math.round(Number(dep.amount) * 0.05);
     const wAmt = mode === "Interest Only" ? interest : Number(dep.amount) + interest;
-
     if (!window.confirm(`₹${wAmt.toLocaleString("en-IN")} (${mode}) విత్‌డ్రా చేయాలా?`)) return;
-    setLoading(true);
 
+    setLoading(true);
     const upd = mode === "Interest Only" ? { cycle_start_at: new Date().toISOString() } : { is_closed: true };
     await supabase.from("orders").update(upd).eq("id", dep.id);
-
     await supabase.from("orders").insert([{
       id: `WDR-${Math.floor(1000 + Math.random() * 9000)}`,
-      user_id: currentUser.id,
+      user_id: user.id,
       type: "Withdrawal",
       plan: `Ref: ${dep.id} (${mode})`,
       amount: wAmt,
@@ -238,23 +171,36 @@ export default function InvestmentPlatform() {
       status: "Pending",
       withdraw_mode: mode,
     }]);
-
-    await fetchCustomerOrders(currentUser.id);
+    await loadCustomerOrders(user.id);
     setLoading(false);
     alert("విత్‌డ్రా రిక్వెస్ట్ పంపబడింది!");
   };
-
-  const activeDeposits = orders.filter((o) => o.type === "Deposit" && o.status === "Approved" && !o.is_closed);
-  const totalPrincipal = activeDeposits.reduce((s, o) => s + Number(o.amount), 0);
-  const matured = activeDeposits.filter((d) => (Date.now() - new Date(d.cycle_start_at || d.approved_at || d.created_at).getTime()) / 86400000 >= 30);
-  const readyInterest = matured.reduce((s, d) => s + Math.round(Number(d.amount) * 0.05), 0);
 
   if (view === "auth") {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
         <div className="max-w-4xl w-full grid md:grid-cols-2 gap-6 items-center">
-          <div className="bg-gradient-to-br from-emerald-950 to-slate-900 border border-emerald-500/30 rounded-2xl p-6">
+          <div className="bg-gradient-to-br from-emerald-950 to-slate-900 border border-emerald-500/30 rounded-2xl p-6 space-y-3">
             <span className="bg-emerald-500/20 text-emerald-400 text-xs font-bold px-3 py-1 rounded-full">★ TRUSTED PLATFORM</span>
-            <h1 className="text-3xl font-extrabold mt-4 mb-3">Grow Your Wealth with <span className="text-emerald-400">5% Monthly Returns</span></h1>
-            <p className="text-slate-300 text-sm mb-5">ప్రతి 30 రోజులకు ఖచ్చితమైన 5% రాబడి. 30 రోజుల తర్వాత కేవలం వడ్డీ మాత్రమే విత్‌డ్రా చేసుకోవచ్చు లేదా అసలు + వడ్డీ మొత్తం తీసుకోవచ్చు.</p>
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <h1 className="text-3xl font-extrabold">Grow Your Wealth with <span className="text-emerald-400">5% Monthly Returns</span></h1>
+            <p className="text-slate-300 text-sm">ప్రతి 30 రోజులకు ఖచ్చితమైన 5% నెలవారీ రాబడి. 30 రోజుల తర్వాత కేవలం వడ్డీ మాత్రమే విత్‌డ్రా చేసుకోవచ్చు లేదా అసలు + వడ్డీ మొత్తం తీసుకోవచ్చు.</p>
+            <div className="grid grid-cols-2 gap-3 text-xs pt-2">
+              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800"><p className="text-slate-400">Monthly Return</p><p className="text-lg font-bold text-emerald-400">5.0% / 30 Days</p></div>
+              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800"><p className="text-slate-400">Payouts</p><p className="text-lg font-bold text-amber-400">Interest / Full</p></div>
+            </div>
+          </div>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <h2 className="text-2xl font-bold text-emerald-400 text-center">InvestPro</h2>
+            <p className="text-xs text-slate-400 text-center">{isReg ? "కొత్త కస్టమర్ రిజిస్ట్రేషన్" : "లాగిన్ అవ్వండి"}</p>
+            {msg && <p className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs p-2.5 rounded text-center">{msg}</p>}
+            <form onSubmit={handleAuth} className="space-y-3">
+              {isReg && (
+                <>
+                  <input type="text" placeholder="Full Name" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+                  <input type="tel" placeholder="Mobile Number" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+                </>
+              )}
+              <input type="text" placeholder="User ID" value={uid} onChange={(e) => setUid(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+              <input type="password" placeholder="Password" value={pwd} onChange={(e) => setPwd(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm" required />
+              <button type="submit" disabled={loading} className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-lg text-sm">{loading ? "Please wait..." : isReg ? "Register Now" : "Login"}</button>
+            </form>
