@@ -333,3 +333,73 @@ if (view === "customer" && user) {
   return (
     <div className="min-h-screen bg-slate-950 text-white p-4 pb-20">
       <div className="max-w-5xl mx-auto space-y-5">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-center">
+          <h1 className="text-lg font-bold text-amber-400">InvestPro Admin Panel</h1>
+          <button onClick={() => setView("auth")} className="bg-slate-800 text-xs px-4 py-2 rounded-lg">Logout</button>
+        </div>
+
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+          <h2 className="text-sm font-bold text-emerald-400">Admin Bank &amp; Customer Care WhatsApp</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <input type="text" placeholder="Bank Name" value={adminBank.bank_name} onChange={(e) => setAdminBank({ ...adminBank, bank_name: e.target.value })} className="bg-slate-950 border border-slate-700 p-2.5 rounded-lg" />
+            <input type="text" placeholder="Account Name" value={adminBank.account_name} onChange={(e) => setAdminBank({ ...adminBank, account_name: e.target.value })} className="bg-slate-950 border border-slate-700 p-2.5 rounded-lg" />
+            <input type="text" placeholder="Account Number" value={adminBank.account_number} onChange={(e) => setAdminBank({ ...adminBank, account_number: e.target.value })} className="bg-slate-950 border border-slate-700 p-2.5 rounded-lg" />
+            <input type="text" placeholder="IFSC" value={adminBank.ifsc} onChange={(e) => setAdminBank({ ...adminBank, ifsc: e.target.value })} className="bg-slate-950 border border-slate-700 p-2.5 rounded-lg" />
+            <input type="text" placeholder="UPI ID" value={adminBank.upi} onChange={(e) => setAdminBank({ ...adminBank, upi: e.target.value })} className="bg-slate-950 border border-slate-700 p-2.5 rounded-lg" />
+            <input type="text" placeholder="WhatsApp (91...)" value={adminBank.whatsapp_number || ""} onChange={(e) => setAdminBank({ ...adminBank, whatsapp_number: e.target.value })} className="bg-slate-950 border border-emerald-500 p-2.5 rounded-lg" />
+          </div>
+          <button onClick={async () => { await supabase.from("admin_settings").update(adminBank).eq("id", 1); alert("Saved!"); }} className="bg-emerald-500 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg">Save Settings</button>
+        </div>
+
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2.5">
+          <h2 className="text-sm font-bold">Orders (Deposits &amp; Withdrawals)</h2>
+          {(orders || []).map((o) => (
+            <div key={o.id} className="bg-slate-950 border border-slate-800 p-3.5 rounded-lg flex flex-wrap justify-between items-center gap-2 text-xs">
+              <div>
+                <p className="font-bold text-sm">{o.type} - ₹{Number(o.amount).toLocaleString("en-IN")} (User: {o.user_id})</p>
+                <p className="text-slate-400">{o.details}</p>
+                <p className="text-slate-500">Status: {o.status}</p>
+              </div>
+              <div className="flex gap-2">
+                {o.type === "Deposit" && (
+                  <button onClick={async () => { const { data } = await supabase.from("orders").select("screenshot_url").eq("id", o.id).single(); if (data?.screenshot_url) setPreviewImg(data.screenshot_url); }} className="bg-slate-800 px-3 py-1.5 rounded">Screenshot</button>
+                )}
+                {o.status === "Pending" && (
+                  <>
+                    <button onClick={async () => { const now = new Date().toISOString(); await supabase.from("orders").update({ status: "Approved", approved_at: now, cycle_start_at: now }).eq("id", o.id); loadAdminData(); }} className="bg-emerald-500 text-slate-950 font-bold px-3 py-1.5 rounded">Approve</button>
+                    <button onClick={async () => { await supabase.from("orders").update({ status: "Rejected" }).eq("id", o.id); loadAdminData(); }} className="bg-red-500 text-white font-bold px-3 py-1.5 rounded">Reject</button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+          <h2 className="text-sm font-bold">Users ({(users || []).length})</h2>
+          {(users || []).map((u) => (
+            <div key={u.id} className="bg-slate-950 border border-slate-800 p-3 rounded-lg flex justify-between items-center text-xs">
+              <div>
+                <p className="font-bold">{u.name} (ID: {u.id})</p>
+                <p className="text-slate-400">Phone: {u.phone || "N/A"} • Status: {u.status}</p>
+              </div>
+              <div className="flex gap-2">
+                {u.status !== "Approved" && <button onClick={async () => { await supabase.from("users").update({ status: "Approved" }).eq("id", u.id); loadAdminData(); }} className="bg-emerald-500 text-slate-950 font-bold px-3 py-1 rounded">Approve</button>}
+                {u.status !== "Blocked" && <button onClick={async () => { await supabase.from("users").update({ status: "Blocked" }).eq("id", u.id); loadAdminData(); }} className="bg-red-500 text-white px-3 py-1 rounded">Block</button>}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {previewImg && (
+          <div onClick={() => setPreviewImg(null)} className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+            <div className="bg-slate-900 p-3 rounded-xl max-w-md w-full">
+              <img src={previewImg} alt="Screenshot" className="w-full rounded" />
+              <button onClick={() => setPreviewImg(null)} className="mt-2 w-full bg-red-500 text-white font-bold py-2 rounded text-xs">Close</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
