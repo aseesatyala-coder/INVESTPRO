@@ -82,11 +82,11 @@ export default function InvestmentPlatform() {
     upi: "",
   });
 
-  // Screenshot Modal (Loads image only when clicked for 10x speed)
+  // Screenshot Modal
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [loadingImage, setLoadingImage] = useState(false);
 
-  // Load only Admin Bank & WhatsApp initially (Super Fast)
+  // Load Admin Bank & WhatsApp initially (Super Fast)
   useEffect(() => {
     const loadSettings = async () => {
       const { data } = await supabase.from("admin_settings").select("*").eq("id", 1).single();
@@ -95,7 +95,7 @@ export default function InvestmentPlatform() {
     loadSettings();
   }, []);
 
-  // Fast Fetch for Customer (Excludes heavy screenshot_url)
+  // Fast Fetch for Customer
   const fetchCustomerOrders = async (uid: string) => {
     const { data } = await supabase
       .from("orders")
@@ -105,7 +105,7 @@ export default function InvestmentPlatform() {
     if (data) setOrders(data as Order[]);
   };
 
-  // Fast Fetch for Admin (Excludes heavy screenshot_url until clicked)
+  // Fast Fetch for Admin
   const fetchAdminData = async () => {
     const { data: usersData } = await supabase.from("users").select("*").order("created_at", { ascending: false });
     if (usersData) setUsers(usersData as User[]);
@@ -130,7 +130,7 @@ export default function InvestmentPlatform() {
     }
   };
 
-  // Compress Image before upload (< 80KB)
+  // Compress Image before upload
   const handleScreenshotUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -278,16 +278,21 @@ export default function InvestmentPlatform() {
     setLoading(false);
   };
 
-  // STRICT 30-DAY WITHDRAWAL HANDLER (Per Deposit Cycle)
+  // STRICT 30-DAY WITHDRAWAL HANDLER
   const handlePlanWithdraw = async (deposit: Order, mode: "Interest Only" | "Full Amount") => {
     if (!currentUser) return;
 
-    // 1. Check Bank & Phone saved
     if (!custBank.holderName || !custBank.accountNumber || !custBank.ifsc || !custPhone) {
       alert("విత్‌డ్రా చేసే ముందు దయచేసి పైన ఉన్న 'My Bank & Phone Details' సెక్షన్‌లో మీ వివరాలు సేవ్ చేయండి.");
       return;
     }
 
-    // 2. Strict 30-Day Server/Timestamp Check
     const startMs = new Date(deposit.cycle_start_at || deposit.approved_at || deposit.created_at).getTime();
     const daysPassed = (Date.now() - startMs) / (1000 * 60 * 60 * 24);
+
+    if (daysPassed < 30 || deposit.is_closed || deposit.status !== "Approved") {
+      alert("ఈ డిపాజిట్‌కు ఇంకా 30 రోజులు పూర్తి కాలేదు. 30 రోజుల తర్వాతే విత్‌డ్రా అవుతుంది.");
+      return;
+    }
+
+    const interestAmt = Math.round(Number(deposit.amount) * 0.05);
